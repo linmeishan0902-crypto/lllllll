@@ -1,0 +1,292 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>凝时：同频共振</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background-color: #02050a; font-family: 'Helvetica Neue', Arial, sans-serif; user-select: none; }
+        
+        #light-beam {
+            position: absolute; top: -10%; left: 50%; width: 120vw; height: 80vh;
+            transform: translateX(-50%);
+            background: radial-gradient(ellipse at top, rgba(79, 172, 254, 0.25) 0%, rgba(3, 8, 17, 0) 70%);
+            z-index: 1; pointer-events: none;
+        }
+
+        #particle-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+
+        /* 纯代码绘制的心脏容器 */
+        #heart-container {
+            position: absolute; top: 40%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 320px; height: 360px; z-index: 10; pointer-events: none;
+            /* 给纯白线条添加微弱的发光感，模拟水下背光 */
+            filter: drop-shadow(0 0 15px rgba(120, 200, 255, 0.4));
+            transition: transform 0.05s ease-out, filter 0.05s ease-out; 
+        }
+
+        /* 提取自来源图的粗线白描风格 */
+        .heart-line {
+            fill: none;
+            stroke: #ffffff;
+            stroke-width: 6.5; /* 还原原图中较粗的白色线稿 */
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        
+        /* 内部较细的冠状动脉线条 */
+        .heart-line-inner {
+            fill: none;
+            stroke: #ffffff;
+            stroke-width: 4.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .idle-heart { animation: slowBreathe 4s ease-in-out infinite; }
+        @keyframes slowBreathe {
+            0% { transform: translate(-50%, -50%) scale(0.98); filter: drop-shadow(0 0 10px rgba(120, 200, 255, 0.2)); }
+            50% { transform: translate(-50%, -50%) scale(1.02); filter: drop-shadow(0 0 25px rgba(120, 200, 255, 0.5)); }
+            100% { transform: translate(-50%, -50%) scale(0.98); filter: drop-shadow(0 0 10px rgba(120, 200, 255, 0.2)); }
+        }
+
+        #interaction-zone {
+            position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%);
+            z-index: 20; display: flex; flex-direction: column; align-items: center;
+        }
+
+        #touch-btn {
+            width: 70px; height: 70px; border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0) 70%);
+            position: relative; cursor: pointer; transition: all 0.3s ease;
+        }
+
+        #touch-btn::before, #touch-btn::after {
+            content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.2);
+            animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        #touch-btn::after { animation-delay: 1s; }
+
+        @keyframes pulseRing {
+            0% { width: 70px; height: 70px; opacity: 1; }
+            100% { width: 150px; height: 150px; opacity: 0; }
+        }
+
+        #touch-btn.active {
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, rgba(0,0,0,0) 70%);
+            border-color: rgba(255, 255, 255, 0.8); transform: scale(0.9);
+        }
+
+        #ui-text {
+            margin-top: 25px; color: rgba(255, 255, 255, 0.6); font-size: 13px;
+            letter-spacing: 3px; text-align: center; font-weight: 300; transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="light-beam"></div>
+    <canvas id="particle-canvas"></canvas>
+
+    <div id="heart-container" class="idle-heart">
+        <!-- 直接提取来源图片特征，使用纯SVG代码绘制粗线版解剖心脏，摆脱对本地图片的依赖 -->
+        <svg viewBox="0 0 400 500" width="100%" height="100%">
+            <!-- 主动脉弓及顶部大血管 -->
+            <path class="heart-line" d="M 170,140 C 170,40 280,20 310,120 L 310,160" />
+            <path class="heart-line" d="M 200,60 L 190,20 M 235,50 L 230,15 M 270,55 L 280,25" />
+            <path class="heart-line" d="M 180,20 C 190,15 200,15 200,20" />
+            <path class="heart-line" d="M 220,15 C 230,10 240,10 240,15" />
+            <path class="heart-line" d="M 270,25 C 280,20 290,20 290,25" />
+            
+            <!-- 上腔静脉 -->
+            <path class="heart-line" d="M 120,130 L 120,50 M 160,140 L 160,60" />
+            <path class="heart-line" d="M 120,50 C 140,40 150,40 160,60" />
+            
+            <!-- 肺动脉干 -->
+            <path class="heart-line" d="M 210,180 C 240,120 320,120 340,160" />
+            <path class="heart-line" d="M 340,160 C 360,170 360,190 340,200" />
+            <path class="heart-line" d="M 340,180 L 370,170 M 340,195 L 375,190" />
+            
+            <!-- 右心房 (左侧隆起) -->
+            <path class="heart-line" d="M 120,130 C 60,150 50,230 90,280" />
+            <path class="heart-line" d="M 90,280 C 110,295 140,290 170,270" />
+            
+            <!-- 左心耳 (右侧侧突) -->
+            <path class="heart-line" d="M 310,160 C 350,180 360,240 310,280" />
+            
+            <!-- 主心室轮廓 -->
+            <path class="heart-line" d="M 90,280 C 50,370 140,480 260,490 C 340,440 360,340 310,280" />
+            
+            <!-- 表面冠状动脉 (根据原图添加的中间分叉主线条) -->
+            <path class="heart-line-inner" d="M 190,250 C 210,310 240,380 250,480" />
+            <path class="heart-line-inner" d="M 210,320 C 160,360 110,380 90,390" />
+            <path class="heart-line-inner" d="M 230,410 C 190,440 160,450 140,460" />
+            
+            <!-- 局部点缀结构 -->
+            <path class="heart-line-inner" d="M 210,360 C 240,380 270,400 290,390" />
+            <path class="heart-line-inner" d="M 320,290 C 300,320 290,350 305,380" />
+        </svg>
+    </div>
+
+    <div id="interaction-zone">
+        <div id="touch-btn"></div>
+        <div id="ui-text">长按指纹<br><span style="font-size: 10px; opacity: 0.5; display: inline-block; margin-top: 5px;">感受灵魂的同频共振</span></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, particles = [];
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+        
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width; this.y = Math.random() * height;
+                this.size = Math.random() * 1.5 + 0.2; this.speedY = -(Math.random() * 0.5 + 0.1); 
+                this.speedX = (Math.random() - 0.5) * 0.4; this.opacity = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.y += this.speedY; this.x += this.speedX;
+                if (this.y < 0) this.y = height; if (this.x < 0) this.x = width; if (this.x > width) this.x = 0;
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`; ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+        for (let i = 0; i < 150; i++) particles.push(new Particle());
+        function animateCanvas() { ctx.clearRect(0, 0, width, height); particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(animateCanvas); }
+        animateCanvas();
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playThump(frequency, decay, volume) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc.type = 'sine';
+            
+            const now = audioCtx.currentTime;
+            
+            osc.frequency.setValueAtTime(frequency, now);
+            osc.frequency.exponentialRampToValueAtTime(0.01, now + decay);
+
+            gainNode.gain.setValueAtTime(volume, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + decay);
+
+            osc.start(now);
+            osc.stop(now + decay);
+        }
+
+        const touchBtn = document.getElementById('touch-btn');
+        const heartContainer = document.getElementById('heart-container');
+        const uiText = document.getElementById('ui-text');
+        
+        let heartbeatInterval;
+        let isTouching = false;
+
+        function triggerHeartbeatCycle() {
+            if (!isTouching) return;
+
+            playThump(80, 0.4, 1.0);
+            
+            heartContainer.style.transition = 'transform 0.05s ease-out, filter 0.05s ease-out';
+            heartContainer.style.transform = 'translate(-50%, -50%) scale(0.9)';
+            heartContainer.style.filter = 'drop-shadow(0 0 35px rgba(120, 200, 255, 0.8))';
+            
+            if (navigator.vibrate) navigator.vibrate(45);
+
+            setTimeout(() => {
+                if (!isTouching) return;
+                
+                heartContainer.style.transition = 'transform 0.15s ease-in, filter 0.15s ease-in';
+                heartContainer.style.transform = 'translate(-50%, -50%) scale(1.02)';
+                heartContainer.style.filter = 'drop-shadow(0 0 15px rgba(120, 200, 255, 0.4))';
+                
+                setTimeout(() => {
+                    if (!isTouching) return;
+                    
+                    playThump(100, 0.2, 0.6);
+                    
+                    heartContainer.style.transition = 'transform 0.05s ease-out, filter 0.05s ease-out';
+                    heartContainer.style.transform = 'translate(-50%, -50%) scale(0.96)';
+                    heartContainer.style.filter = 'drop-shadow(0 0 25px rgba(120, 200, 255, 0.6))';
+                    
+                    if (navigator.vibrate) navigator.vibrate(25);
+
+                    setTimeout(() => {
+                        if (!isTouching) return;
+                        
+                        heartContainer.style.transition = 'transform 0.3s ease-in, filter 0.3s ease-in';
+                        heartContainer.style.transform = 'translate(-50%, -50%) scale(1)';
+                        heartContainer.style.filter = 'drop-shadow(0 0 10px rgba(120, 200, 255, 0.2))';
+                    }, 100);
+
+                }, 180); 
+            }, 80);
+        }
+
+        function startTouch(e) {
+            e.preventDefault();
+            if(isTouching) return;
+            isTouching = true;
+
+            initAudio(); 
+
+            touchBtn.classList.add('active');
+            heartContainer.classList.remove('idle-heart');
+            uiText.style.opacity = '0';
+
+            triggerHeartbeatCycle();
+            heartbeatInterval = setInterval(triggerHeartbeatCycle, 850); 
+        }
+
+        function endTouch(e) {
+            e.preventDefault();
+            isTouching = false;
+            
+            touchBtn.classList.remove('active');
+            clearInterval(heartbeatInterval);
+            
+            heartContainer.style.transition = 'transform 1s ease, filter 1s ease';
+            heartContainer.style.transform = 'translate(-50%, -50%) scale(1)';
+            heartContainer.style.filter = 'drop-shadow(0 0 15px rgba(120, 200, 255, 0.3))';
+            
+            setTimeout(() => {
+                if(!isTouching) {
+                    heartContainer.classList.add('idle-heart');
+                    uiText.style.opacity = '1';
+                }
+            }, 1000);
+        }
+
+        touchBtn.addEventListener('touchstart', startTouch, {passive: false});
+        touchBtn.addEventListener('touchend', endTouch);
+        touchBtn.addEventListener('touchcancel', endTouch);
+        
+        touchBtn.addEventListener('mousedown', startTouch);
+        window.addEventListener('mouseup', endTouch);
+    </script>
+</body>
+</html>
+```
